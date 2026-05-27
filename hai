@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>App Chấm Điểm Phát Âm Tiếng Anh</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            text-align: center;
+            background-color: #f0f8ff;
+            color: #333;
+            padding: 50px 20px;
+        }
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+        #target-text {
+            font-size: 2.5em;
+            color: #2c3e50;
+            font-weight: bold;
+            margin: 20px 0;
+            padding: 20px;
+            background-color: #e8f4f8;
+            border-radius: 10px;
+        }
+        button {
+            padding: 12px 25px;
+            font-size: 1.2em;
+            cursor: pointer;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            transition: background-color 0.3s;
+            margin: 5px;
+        }
+        button:hover { background-color: #45a049; }
+        button:disabled { background-color: #cccccc; cursor: not-allowed; }
+        #next-btn { background-color: #2196F3; }
+        #next-btn:hover { background-color: #1976D2; }
+        
+        .result-box { margin-top: 25px; font-size: 1.2em; line-height: 1.6; }
+        .score-high { color: #27ae60; font-weight: bold; font-size: 1.5em; }
+        .score-mid { color: #f39c12; font-weight: bold; font-size: 1.5em; }
+        .score-low { color: #e74c3c; font-weight: bold; font-size: 1.5em; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>🎤 Luyện Phát Âm Tiếng Anh (Anh - Mỹ)</h2>
+    <p>Hãy nhấn nút "Bắt đầu nói" và đọc to câu dưới đây:</p>
+    
+    <div id="target-text">Hello world</div>
+    
+    <button id="start-btn">🔴 Bắt đầu nói</button>
+    <button id="next-btn">⏭️ Câu tiếp theo</button>
+
+    <div class="result-box">
+        <div><strong>Bạn đã nói:</strong> <span id="user-speech">...</span></div>
+        <div style="margin-top: 15px;"><strong>Điểm số của bạn:</strong> <span id="score-display">0/100</span></div>
+    </div>
+</div>
+
+<script>
+    // Danh sách các từ/câu để luyện tập
+    const phrases = [
+        "Hello world",
+        "How are you doing today",
+        "I love learning English",
+        "Artificial intelligence",
+        "The weather is beautiful",
+        "Pronunciation practice"
+    ];
+    let currentPhraseIndex = 0;
+
+    const targetTextEl = document.getElementById('target-text');
+    const startBtn = document.getElementById('start-btn');
+    const nextBtn = document.getElementById('next-btn');
+    const userSpeechEl = document.getElementById('user-speech');
+    const scoreDisplayEl = document.getElementById('score-display');
+
+    // Kiểm tra xem trình duyệt có hỗ trợ Web Speech API không
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    
+    if (!SpeechRecognition) {
+        alert("Trình duyệt của bạn không hỗ trợ nhận diện giọng nói. Vui lòng sử dụng Google Chrome trên máy tính hoặc Android.");
+        startBtn.disabled = true;
+    } else {
+        const recognition = new SpeechRecognition();
+        
+        // Thiết lập chuẩn Anh - Mỹ
+        recognition.lang = 'en-US';
+        recognition.interimResults = false;
+        recognition.maxAlternatives = 1;
+
+        // Xử lý khi bắt đầu ghi âm
+        startBtn.addEventListener('click', () => {
+            recognition.start();
+            startBtn.innerText = "Listening...";
+            startBtn.disabled = true;
+            userSpeechEl.innerText = "...";
+            scoreDisplayEl.innerText = "Đang chấm...";
+            scoreDisplayEl.className = "";
+        });
+
+        // Xử lý chuyển câu
+        nextBtn.addEventListener('click', () => {
+            currentPhraseIndex = (currentPhraseIndex + 1) % phrases.length;
+            targetTextEl.innerText = phrases[currentPhraseIndex];
+            userSpeechEl.innerText = "...";
+            scoreDisplayEl.innerText = "0/100";
+            scoreDisplayEl.className = "";
+        });
+
+        // Xử lý kết quả trả về từ Google
+        recognition.onresult = (event) => {
+            const transcript = event.results[0][0].transcript.toLowerCase().trim();
+            const confidence = event.results[0][0].confidence; // Điểm tự tin của AI (từ 0 đến 1)
+            const targetText = targetTextEl.innerText.toLowerCase().trim();
+
+            // Loại bỏ dấu câu cơ bản để so sánh chính xác hơn
+            const cleanTranscript = transcript.replace(/[.,!?]/g, "");
+            const cleanTarget = targetText.replace(/[.,!?]/g, "");
+
+            userSpeechEl.innerText = transcript;
+
+            let score = 0;
+            
+            // Nếu đọc đúng hoàn toàn câu
+            if (cleanTranscript === cleanTarget) {
+                // Quy đổi confidence thành điểm (từ 0-1 thành 70-100 để khích lệ người dùng)
+                // Vì nếu Google nghe đúng chính xác từ đó, điểm phát âm ít nhất phải ở mức khá.
+                score = Math.round((confidence * 30) + 70); 
+            } else {
+                // Nếu đọc sai, tính điểm dựa trên độ tương đồng (rất cơ bản)
+                if (cleanTranscript.includes(cleanTarget.split(" ")[0])) {
+                    score = Math.round(confidence * 50); // Trúng được 1 phần
+                } else {
+                    score = Math.round(confidence * 30); // Sai hoàn toàn
+                }
+            }
+
+            // Hiển thị điểm số với màu sắc
+            scoreDisplayEl.innerText = score + "/100";
+            if (score >= 80) {
+                scoreDisplayEl.className = "score-high";
+                scoreDisplayEl.innerText += " (Tuyệt vời! 🌟)";
+            } else if (score >= 50) {
+                scoreDisplayEl.className = "score-mid";
+                scoreDisplayEl.innerText += " (Cần cố gắng thêm 👍)";
+            } else {
+                scoreDisplayEl.className = "score-low";
+                scoreDisplayEl.innerText += " (Hãy thử lại nhé 💪)";
+            }
+        };
+
+        // Reset nút khi kết thúc (dù thành công hay lỗi)
+        recognition.onspeechend = () => {
+            recognition.stop();
+        }
+
+        recognition.onend = () => {
+            startBtn.innerText = "🔴 Bắt đầu nói";
+            startBtn.disabled = false;
+        };
+
+        recognition.onerror = (event) => {
+            userSpeechEl.innerText = "Lỗi nhận diện: " + event.error;
+            startBtn.innerText = "🔴 Bắt đầu nói";
+            startBtn.disabled = false;
+        };
+    }
+</script>
+
+</body>
+</html>
